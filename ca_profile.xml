@@ -1,0 +1,7 @@
+<CommunityApplications>
+  <Profile>
+    The Mosh plugin for Unraid, which installs mosh-server so you can connect with Mosh clients such as mosh, Termius, or Blink. Report problems at https://github.com/coppit/unraid-mosh/issues
+  </Profile>
+  <Icon>https://raw.githubusercontent.com/coppit/unraid-mosh/master/mosh.png</Icon>
+  <WebPage>https://github.com/coppit/unraid-mosh</WebPage>
+</CommunityApplications>
