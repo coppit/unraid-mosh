@@ -3,22 +3,18 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name        "mosh">
 <!ENTITY author      "coppit">
-<!ENTITY version     "2018.07.22">
-<!ENTITY pluginURL   "https://github.com/coppit/unraid-mosh/raw/master/mosh.plg">
-<!ENTITY pkgversion  "1.2.4">
+<!ENTITY version     "2026.12.05">
+<!ENTITY pluginURL   "https://raw.githubusercontent.com/coppit/unraid-mosh/master/mosh.plg">
 <!ENTITY gitURL      "https://raw.githubusercontent.com/&author;/unraid-mosh/master">
 <!ENTITY plugdir     "/usr/local/emhttp/plugins/&name;">
-<!ENTITY pkgdir      "/boot/packages">
-<!ENTITY pkghost     "&gitURL;/packages">
+<!ENTITY cfgdir      "/boot/config/plugins/&name;">
 
-<!ENTITY moshpkg     "mosh-&pkgversion;-x86_64-1_slack.txz">
-<!ENTITY moshpkgmd5  "cf54707796849ee0206385082c9538ec">
-
-<!ENTITY pbufpkg     "protobuf-2.6.1-x86_64-3_slack.txz">
-<!ENTITY pbufpkgmd5  "1cee3a5c6a4434ded1d9065557a9b82a">
-
-<!ENTITY utemppkg    "utempter-1.1.6-x86_64-2.txz">
-<!ENTITY utemppkgmd5 "aed1f39d4a5acddb225b542145e0eeaf">
+<!-- Statically linked mosh-server from https://github.com/blinksh/mosh-static-multiarch. To upgrade, change the
+     release and take the new SHA256 from that release's notes. -->
+<!ENTITY moshrelease "1.4.0+blink-18.4.5">
+<!ENTITY moshfile    "mosh-server-&moshrelease;-linux-amd64">
+<!ENTITY moshurl     "https://github.com/blinksh/mosh-static-multiarch/releases/download/1.4.0&#37;2Bblink-18.4.5/&moshfile;">
+<!ENTITY moshsha256  "01cada775c20b6756ff0a758a1ac33f321100cb74622e8d50b97da7585e2f964">
 
 <!ENTITY iconfile    "mosh.png">
 <!ENTITY iconfilemd5 "7c3403cdca386e4af91e6576860dc547">
@@ -27,12 +23,15 @@
 <PLUGIN  name="&name;"
          author="&author;"
          version="&version;"
-         pluginURL="&pluginURL;">
+         pluginURL="&pluginURL;"
+         support="https://github.com/coppit/unraid-mosh/issues">
 
 <CHANGES>
 ##&name;
 
-Warning! Uninstalling NerdPack will break this plugin. If that happens, reboot your server or reinstall this plugin.
+###2026.12.05
+- Install a statically linked mosh-server (1.4.0) instead of Slackware packages, so it works on Unraid 7 and no longer
+  depends on protobuf, utempter or NerdPack.
 
 ###2018.07.22
 - Upgrade to latest utempter that NerdPack installs (to avoid downgrading it)
@@ -49,115 +48,68 @@ Warning! Uninstalling NerdPack will break this plugin. If that happens, reboot y
 </CHANGES>
 
 <!--
-
-This plugin provides Mosh support for unRAID systems.
-
+Remove files left by the old Slackware-package versions of this plugin.
 -->
+<FILE Run="/bin/bash">
+<INLINE>
+rm -f /boot/packages/mosh-1.2.4-*.txz /boot/packages/protobuf-2.6.1-*.txz /boot/packages/utempter-1.1.6-*.txz
 
-<!--
-create plugin README.md file
--->
+if [ -e /var/log/packages/mosh-1.2.4-x86_64-1_slack ]; then
+  removepkg mosh-1.2.4-x86_64-1_slack | grep -v -e '  --&gt; Deleting'
+fi
+
+# Delete cached copies of older mosh-server releases.
+if [ -d &cfgdir; ]; then
+  find &cfgdir; -maxdepth 1 -name 'mosh-server-*' ! -name '&moshfile;' -delete
+fi
+</INLINE>
+</FILE>
+
 <FILE Name="&plugdir;/README.md">
 <INLINE>
-###Mosh###
+**Mosh**
 
-Installs Mosh, the mobile shell. Mosh is an improved SSH, with better responsiveness and reliability.
-You can sleep your laptop for a week, come back, and your connection will still be there.
-
-After installing this plugin, visit http://mosh.mit.edu/ and install a client on the computer
-that you wish to connect to the server with.
+Installs mosh-server, the server side of Mosh, the mobile shell. Mosh is an improved SSH that stays connected through
+sleep, roaming and flaky networks such as a VPN on a phone. Connect with a Mosh client such as Termius, Blink or the
+mosh command, which logs in over SSH and then switches to UDP ports 60000-61000.
 </INLINE>
 </FILE>
 
 <!--
-Install prerequisites.
+Download the mosh-server binary to the flash drive, so it can be reinstalled at boot without a network connection.
 -->
-<FILE Name="&pkgdir;/&pbufpkg;" Run="upgradepkg --install-new">
-<URL>&pkghost;/&pbufpkg;</URL>
-<MD5>&pbufpkgmd5;</MD5>
+<FILE Name="&cfgdir;/&moshfile;">
+<URL>&moshurl;</URL>
+<SHA256>&moshsha256;</SHA256>
 </FILE>
 
-<FILE Name="&pkgdir;/&utemppkg;" Run="/sbin/upgradepkg --install-new">
-<URL>&pkghost;/&utemppkg;</URL>
-<MD5>&utemppkgmd5;</MD5>
-</FILE>
-
-<!--
-Get the mosh package.
--->
-<FILE Name="&pkgdir;/&moshpkg;" Run="upgradepkg --install-new">
-<URL>&pkghost;/&moshpkg;</URL>
-<MD5>&moshpkgmd5;</MD5>
-</FILE>
-
-<!--
-Fetch an icon
--->
 <FILE Name="&plugdir;/&iconfile;">
 <URL>&gitURL;/&iconfile;</URL>
 <MD5>&iconfilemd5;</MD5>
 </FILE>
 
-<!--
-Fix permissions on &plugdir;
--->
 <FILE Run="/bin/bash">
 <INLINE>
+install -m 755 &cfgdir;/&moshfile; /usr/local/bin/mosh-server
 chmod o+rx &plugdir;
-</INLINE>
-</FILE>
 
-
-<!--
-The 'post-install' script.
--->
-<FILE Run="/bin/bash">
-<INLINE>
 echo ""
 echo "-----------------------------------------------------------"
 echo " &name; has been installed."
-echo " Copyright 2015, David Coppit &lt;david@coppit.org&gt;"
+echo " mosh-server &moshrelease;"
 echo " Version: &version;"
 echo "-----------------------------------------------------------"
 echo ""
 </INLINE>
 </FILE>
 
-<!--
-The 'remove' script.
--->
 <FILE Run="/bin/bash" Method="remove">
 <INLINE>
-echo "+=============================================================================="
-echo "| Uninstalling packages"
-echo "+=============================================================================="
-
-# Delete the package, and any old package files too
-rm -f $(ls &pkgdir;/&name;*.txz 2>/dev/null)
-
-# Delete the prerequisite packages
-rm -f &pkgdir;/&pbufpkg;
-rm -f &pkgdir;/&utemppkg;
-
-# Uninstall the package
-removepkg $(basename &moshpkg; .txz) | grep -v -e '  --&gt; Deleting'
-
-# Don't uninstall the prerequisites, in case some other plug is using them. On reboot, they'll get "removed" if no plugin
-# needs them, or will be re-downloaded and reinstalled by some plugin that does need them.
-#removepkg $(basename &pbufpkg; .txz) &utemppkg; .txz) | grep -v -e '  --&gt; Deleting'
-#removepkg $(basename &utemppkg; .txz) | grep -v -e '  --&gt; Deleting'
+rm -f /usr/local/bin/mosh-server
+rm -rf &plugdir; &cfgdir;
 
 echo ""
-echo ""
-
-echo "+=============================================================================="
-echo "| Deleting &plugdir;"
-echo "+=============================================================================="
-
-# Remove plugin.
-rm -rf &plugdir;
-
-echo ""
+echo "&name; has been removed."
 echo ""
 </INLINE>
 </FILE>
